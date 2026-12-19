@@ -6,7 +6,7 @@ import FormInput from "../../components/FormInput";
 import PrimaryButton from "../../components/PrimaryButton";
 import TextLink from "../../components/TextLink";
 import { registerUser } from "../../services/auth";
-import { isCardValid, isEmailValid, isExpiryValid, isPhoneValid } from "../../utils/validation";
+import { isEmailValid, isPhoneValid } from "../../utils/validation";
 
 const emptyForm = {
   name: "",
@@ -14,20 +14,34 @@ const emptyForm = {
   email: "",
   password: "",
   contactNumber: "",
-  address: "",
-  cardNumber: "",
-  cardExpiry: "",
 };
 
-const fields: { key: keyof typeof emptyForm; placeholder: string; props?: TextInputProps }[] = [
+const fields: {
+  key: keyof typeof emptyForm;
+  placeholder: string;
+  props?: TextInputProps;
+}[] = [
   { key: "name", placeholder: "Name", props: { autoCapitalize: "words" } },
-  { key: "surname", placeholder: "Surname", props: { autoCapitalize: "words" } },
-  { key: "email", placeholder: "Email address", props: { keyboardType: "email-address" } },
-  { key: "password", placeholder: "Password", props: { secureTextEntry: true } },
-  { key: "contactNumber", placeholder: "Contact number", props: { keyboardType: "phone-pad" } },
-  { key: "address", placeholder: "Address", props: { autoCapitalize: "words" } },
-  { key: "cardNumber", placeholder: "Test card number", props: { keyboardType: "number-pad" } },
-  { key: "cardExpiry", placeholder: "Card expiry (MM/YY)" },
+  {
+    key: "surname",
+    placeholder: "Surname",
+    props: { autoCapitalize: "words" },
+  },
+  {
+    key: "email",
+    placeholder: "Email address",
+    props: { keyboardType: "email-address" },
+  },
+  {
+    key: "password",
+    placeholder: "Password",
+    props: { secureTextEntry: true },
+  },
+  {
+    key: "contactNumber",
+    placeholder: "Contact number",
+    props: { keyboardType: "phone-pad" },
+  },
 ];
 
 export default function RegisterScreen() {
@@ -39,11 +53,13 @@ export default function RegisterScreen() {
     setForm((previous) => ({ ...previous, [field]: value }));
 
   const getFormError = () => {
-    if (!form.name.trim() || !form.surname.trim() || !form.address.trim()) return "Fill in your name, surname and address";
+    if (!form.name.trim() || !form.surname.trim())
+      return "Fill in your name and surname";
     if (!isEmailValid(form.email)) return "Enter a valid email";
-    if (form.password.length < 6) return "Password must be at least 6 characters";
-    if (!isPhoneValid(form.contactNumber)) return "Enter a valid contact number";
-    if (!isCardValid(form.cardNumber) || !isExpiryValid(form.cardExpiry)) return "Enter a valid test card and expiry (MM/YY)";
+    if (form.password.length < 6)
+      return "Password must be at least 6 characters";
+    if (!isPhoneValid(form.contactNumber))
+      return "Enter a valid contact number";
     return null;
   };
 
@@ -54,7 +70,10 @@ export default function RegisterScreen() {
     setLoading(true);
     try {
       await registerUser({ ...form, email: form.email.trim() });
-      Alert.alert("Account created", "We sent a verification link to your email. Verify it before placing orders.");
+      Alert.alert(
+        "Account created",
+        "We sent a verification link to your email. Verify it before placing orders.",
+      );
       router.replace("/");
     } catch (error: any) {
       Alert.alert("Registration failed", error.message);
@@ -64,12 +83,28 @@ export default function RegisterScreen() {
   };
 
   return (
-    <AuthLayout title="Create account" subtitle="Register to place orders and track them">
+    <AuthLayout
+      title="Create account"
+      subtitle="Register to place orders and track them"
+    >
       {fields.map(({ key, placeholder, props }) => (
-        <FormInput key={key} placeholder={placeholder} value={form[key]} onChangeText={update(key)} {...props} />
+        <FormInput
+          key={key}
+          placeholder={placeholder}
+          value={form[key]}
+          onChangeText={update(key)}
+          {...props}
+        />
       ))}
-      <PrimaryButton title="Create Account" onPress={handleRegister} loading={loading} />
-      <TextLink title="Already have an account? Sign in" onPress={() => router.push("/screens/login")} />
+      <PrimaryButton
+        title="Create Account"
+        onPress={handleRegister}
+        loading={loading}
+      />
+      <TextLink
+        title="Already have an account? Sign in"
+        onPress={() => router.push("/screens/login")}
+      />
     </AuthLayout>
   );
 }

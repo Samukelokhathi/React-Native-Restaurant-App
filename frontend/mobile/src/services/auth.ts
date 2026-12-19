@@ -1,5 +1,6 @@
 import {
   createUserWithEmailAndPassword,
+  deleteUser,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -7,18 +8,26 @@ import {
 } from "firebase/auth";
 import { doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { auth, db } from "../config/firebase";
-import { toSavedCard } from "../utils/card";
 
 const authErrorMessage = (error: any, fallback: string) => {
   switch (error.code) {
+    case "auth/network-request-failed":
+    case "unavailable":
+      return "Failed to connect to the server. Check your internet connection and try again.";
     case "auth/email-already-in-use":
       return "Email already in use";
     case "auth/weak-password":
       return "Password should be at least 6 characters";
     case "auth/invalid-credential":
       return "Incorrect email or password";
+    case "auth/invalid-api-key":
+      return "Firebase API key is invalid. Check your .env file.";
+    case "auth/operation-not-allowed":
+      return "Email/Password sign-in is not enabled in Firebase.";
+    case "permission-denied":
+      return "Database permission denied. Check your Firestore rules.";
     default:
-      return fallback;
+      return `${fallback} (${error.code ?? error.message})`;
   }
 };
 
@@ -29,24 +38,32 @@ export const registerUser = async (data: {
   email: string;
   password: string;
   contactNumber: string;
-  address: string;
-  cardNumber: string;
-  cardExpiry: string;
 }) => {
   try {
-    const { user } = await createUserWithEmailAndPassword(auth, data.email, data.password);
+    const { user } = await createUserWithEmailAndPassword(
+      auth,
+      data.email,
+      data.password,
+    );
 
-    await setDoc(doc(db, "users", user.uid), {
-      name: data.name,
-      surname: data.surname,
-      email: data.email,
-      contactNumber: data.contactNumber,
-      address: data.address,
-      card: toSavedCard(data.cardNumber, data.cardExpiry),
-      createdAt: serverTimestamp(),
-    });
+    try {
+      await setDoc(doc(db, "users", user.uid), {
+        name: data.name,
+        surname: data.surname,
+        email: data.email,
+        contactNumber: data.contactNumber,
+        address: "",
+        card: null,
+        createdAt: serverTimestamp(),
+      });
+    } catch (profileError) {
+      // do not leave an account without a profile behind
+      await deleteUser(user);
+      throw profileError;
+    }
 
-    await sendEmailVerification(user);
+    // not fatal: the user is offered a resend on login
+    sendEmailVerification(user).catch(() => {});
     return user;
   } catch (error: any) {
     throw new Error(authErrorMessage(error, "User registration failed"));
