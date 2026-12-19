@@ -1,6 +1,7 @@
 import { getApp, getApps, initializeApp } from "firebase/app";
-// @ts-ignore - getReactNativePersistence is missing from the Firebase types
-import { Auth, getAuth, getReactNativePersistence, initializeAuth } from "firebase/auth";
+import { Auth, getAuth, initializeAuth } from "firebase/auth";
+// @ts-ignore - exists in the React Native build, but is missing from the default types
+import { getReactNativePersistence } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -16,7 +17,9 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 // initializeAuth throws on hot reload, so fall back to the existing instance
 let authInstance: Auth;
 try {
-  authInstance = initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) });
+  authInstance = initializeAuth(app, {
+    persistence: getReactNativePersistence(AsyncStorage),
+  });
 } catch {
   authInstance = getAuth(app);
 }
