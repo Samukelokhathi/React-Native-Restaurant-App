@@ -10,7 +10,7 @@ export type UserProfile = {
   contactNumber: string;
   address: string;
   card: { last4: string; expiry: string };
-};
+};    
 
 type AuthContextType = {
   user: User | null;
@@ -49,7 +49,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     if (!user) return;
 
     const stopProfile = onSnapshot(doc(db, "users", user.uid), (snap) =>
-      setProfile((snap.data() as UserProfile) ?? null)
+      setProfile((snap.data() as UserProfile) ?? null),
     );
     const stopAdmin = onSnapshot(doc(db, "admins", user.uid), (snap) => {
       setIsAdmin(snap.exists());
