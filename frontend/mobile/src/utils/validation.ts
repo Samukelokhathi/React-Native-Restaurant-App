@@ -1,4 +1,5 @@
-export const isEmailValid = (email: string) => /\S+@\S+\.\S+/.test(email);
+export const isEmailValid = (email: string) =>
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
 export const isPhoneValid = (phone: string) => phone.replace(/\D/g, "").length >= 10;
 

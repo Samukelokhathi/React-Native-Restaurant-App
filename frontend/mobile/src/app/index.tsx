@@ -7,12 +7,19 @@ import { colors } from "../utils/theme";
 
 export default function LandingScreen() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, error, retry } = useAuth();
 
   return (
     <View style={styles.container}>
       <Text style={styles.brand}>Ember & Oak</Text>
       <Text style={styles.tagline}>Wood-fired kitchen & bar</Text>
+
+      {error && (
+        <>
+          <Text style={styles.error}>{error}</Text>
+          <PrimaryButton title="Retry" onPress={retry} outline />
+        </>
+      )}
 
       {user ? (
         <>
@@ -34,4 +41,5 @@ const styles = StyleSheet.create({
   brand: { fontSize: 38, fontWeight: "700", color: colors.text },
   tagline: { color: colors.muted, marginBottom: 32 },
   signedIn: { color: colors.text, marginBottom: 8 },
+  error: { color: colors.accent, marginBottom: 12 },
 });

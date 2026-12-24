@@ -1,4 +1,5 @@
 import {
+  User,
   createUserWithEmailAndPassword,
   deleteUser,
   sendEmailVerification,
@@ -8,6 +9,21 @@ import {
 } from "firebase/auth";
 import { doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { auth, db } from "../config/firebase";
+
+export class RegistrationRecoveryError extends Error {
+  constructor(
+    profileError: any,
+    cleanupError: any,
+    public readonly recover: () => Promise<User>,
+  ) {
+    super(
+      `Profile creation failed: ${authErrorMessage(profileError, "Profile creation failed")}. ` +
+        `The account could not be removed (${cleanupError.code ?? cleanupError.message}). ` +
+        "Retry profile setup to finish registration.",
+    );
+    this.name = "RegistrationRecoveryError";
+  }
+}
 
 const authErrorMessage = (error: any, fallback: string) => {
   switch (error.code) {
@@ -31,6 +47,25 @@ const authErrorMessage = (error: any, fallback: string) => {
   }
 };
 
+const writeUserProfile = (
+  user: User,
+  data: {
+    name: string;
+    surname: string;
+    email: string;
+    contactNumber: string;
+  },
+) =>
+  setDoc(doc(db, "users", user.uid), {
+    name: data.name,
+    surname: data.surname,
+    email: data.email,
+    contactNumber: data.contactNumber,
+    address: "",
+    card: null,
+    createdAt: serverTimestamp(),
+  });
+
 // 👤 REGISTER USER
 export const registerUser = async (data: {
   name: string;
@@ -47,18 +82,22 @@ export const registerUser = async (data: {
     );
 
     try {
-      await setDoc(doc(db, "users", user.uid), {
-        name: data.name,
-        surname: data.surname,
-        email: data.email,
-        contactNumber: data.contactNumber,
-        address: "",
-        card: null,
-        createdAt: serverTimestamp(),
-      });
+      await writeUserProfile(user, data);
     } catch (profileError) {
-      // do not leave an account without a profile behind
-      await deleteUser(user);
+      try {
+        await deleteUser(user);
+      } catch (cleanupError: any) {
+        const recover = async () => {
+          await writeUserProfile(user, data);
+          sendEmailVerification(user).catch(() => {});
+          return user;
+        };
+        throw new RegistrationRecoveryError(
+          profileError,
+          cleanupError,
+          recover,
+        );
+      }
       throw profileError;
     }
 
@@ -66,6 +105,7 @@ export const registerUser = async (data: {
     sendEmailVerification(user).catch(() => {});
     return user;
   } catch (error: any) {
+    if (error instanceof RegistrationRecoveryError) throw error;
     throw new Error(authErrorMessage(error, "User registration failed"));
   }
 };

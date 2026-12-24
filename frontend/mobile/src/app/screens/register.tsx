@@ -5,7 +5,10 @@ import AuthLayout from "../../components/AuthLayout";
 import FormInput from "../../components/FormInput";
 import PrimaryButton from "../../components/PrimaryButton";
 import TextLink from "../../components/TextLink";
-import { registerUser } from "../../services/auth";
+import {
+  RegistrationRecoveryError,
+  registerUser,
+} from "../../services/auth";
 import { isEmailValid, isPhoneValid } from "../../utils/validation";
 
 const emptyForm = {
@@ -63,6 +66,31 @@ export default function RegisterScreen() {
     return null;
   };
 
+  const finishRegistration = () => {
+    Alert.alert(
+      "Account created",
+      "We sent a verification link to your email. Verify it before placing orders.",
+    );
+    router.replace("/");
+  };
+
+  const retryProfileSetup = (recovery: RegistrationRecoveryError) => {
+    setLoading(true);
+    recovery
+      .recover()
+      .then(finishRegistration)
+      .catch((error: any) => {
+        Alert.alert("Profile setup failed", error.message, [
+          {
+            text: "Retry",
+            onPress: () => retryProfileSetup(recovery),
+          },
+          { text: "Cancel", style: "cancel" },
+        ]);
+      })
+      .finally(() => setLoading(false));
+  };
+
   const handleRegister = async () => {
     const formError = getFormError();
     if (formError) return Alert.alert("Error", formError);
@@ -70,13 +98,19 @@ export default function RegisterScreen() {
     setLoading(true);
     try {
       await registerUser({ ...form, email: form.email.trim() });
-      Alert.alert(
-        "Account created",
-        "We sent a verification link to your email. Verify it before placing orders.",
-      );
-      router.replace("/");
+      finishRegistration();
     } catch (error: any) {
-      Alert.alert("Registration failed", error.message);
+      if (error instanceof RegistrationRecoveryError) {
+        Alert.alert("Registration needs recovery", error.message, [
+          {
+            text: "Retry profile setup",
+            onPress: () => retryProfileSetup(error),
+          },
+          { text: "Cancel", style: "cancel" },
+        ]);
+      } else {
+        Alert.alert("Registration failed", error.message);
+      }
     } finally {
       setLoading(false);
     }
